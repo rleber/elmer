@@ -1,13 +1,18 @@
-from AppKit import NSSpeechSynthesizer  
-import objc
+#!/usr/bin/env python3
+
+from AppKit import NSSpeechSynthesizer  # type: ignore
 import pyttsx3
 import sys
 import time
 
 
-def main():
-  text = input("What's this? ")
-  speak(text)
+def say(args):
+  if len(args) > 0:
+    text = args
+  else:
+    text = [input("Say what? ")]
+  for line in text:
+    speak(line)
 
 
 def speak(text):
@@ -36,4 +41,4 @@ def speak_non_macos(text):
 
 
 if __name__ == "__main__":
-  main()
+  say(sys.argv[1:])
