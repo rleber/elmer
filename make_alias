@@ -3,8 +3,6 @@
 
 -- TODO Wrap this in a shell script to silence unnecessary output
 -- TODO Clean up error messages
--- TODO Create an "is_alias" command
--- TODO Create a "find_alias_target" command
 -- TODO Create functions that can be called from Python
 
 on run argv
