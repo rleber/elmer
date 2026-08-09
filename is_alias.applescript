@@ -1,10 +1,6 @@
 #!/usr/bin/osascript
 -- is_alias: Test whether a file is a macOS Finder alias
 
--- TODO Wrap this in a shell script to silence unnecessary output
--- TODO Clean up error messages
--- TODO Create functions that can be called from Python
-
 on run argv
     -- Check that one arguments was passed
     if (count of argv) = 1 then
