@@ -1,22 +1,21 @@
-#!/usr/bin/osascript
--- list_alias: Show the target of a MacOS alias
+#!/usr/bin/env zsh
 
--- TODO Wrap this in a shell script to silence unnecessary output
--- TODO Clean up error messages
--- TODO Create functions that can be called from Python
+# Run alias_target AppleScript
 
-on run argv
-    -- Check that one argument was passed
-    if (count of argv) = 1 then
-        -- Check the first argument; expand it
-        set alias_path to item 1 of argv
-        try
-            set expanded_alias_path to do shell script "echo " & quoted form of alias_path & " | xargs realpath"
-        on error errorMessage number errorNumber -- Most likely, the alias file does not exist
-            error errorMessage number 1
-        end try
-        tell application "Finder" to POSIX path of ((original item of file (POSIX file expanded_alias_path as text)) as text)
-    else
-        error "Usage: alias_target <alias_file>" number 1
-    end if
-end run
+output=$(./alias_target.applescript "$@" 2>&1)
+if [[ $output =~ ".*Can.t make .class orig.*" ]]; then
+    echo "$1 is not an alias"
+    exit 2
+elif [[ $output =~ ".*No such file or directory.*" ]]; then
+    echo "$1 does not exist"
+    exit 2
+elif [[ $output =~ ".*Usage.*" ]]; then
+    echo "Usage: alias_target <alias_file>"
+    exit 2
+elif [[ $output =~ "Alias of: (.*)" ]]; then
+    echo $match[1]
+    exit 0
+else
+    echo "Unknown result: $output"
+    exit 2
+fi
