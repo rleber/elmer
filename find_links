@@ -7,17 +7,18 @@
 import argparse
 import fnmatch
 import glob
+import json
 import os
 from pathlib import Path
 import sys
 
 class LinkInfo:
-    def __init__(self, type: str = "soft", ino: int | None = None, paths: list[str | Path] = []):
+    def __init__(self, type: str = "soft", inode: int | None = None, paths: list[str | Path] = []):
         type = type.lower()
         if type not in ["soft", "hard"]:
             raise ValueError(f"Invalid link type {type}")
         self._type = type
-        self._ino = ino
+        self._inode = inode
         self._paths = [Path(path) for path in paths]
 
     @property
@@ -25,8 +26,8 @@ class LinkInfo:
         return self._type
 
     @property
-    def ino(self) -> int | None:
-        return self._ino
+    def inode(self) -> int | None:
+        return self._inode
 
     @property
     def paths(self) -> list[Path]:
@@ -35,6 +36,15 @@ class LinkInfo:
     @property
     def path_strings(self) -> list[str]:
         return [str(path) for path in self.paths]
+
+    def to_dict(self) -> dict:
+        res: dict[str, str | int | list[Path]] = {
+            "type": self.type,
+        }
+        if self.inode:
+            res["inode"] = self.inode
+        res["paths"] = self.paths
+        return res
 
     def relative_paths(self, root: str | Path) -> list[Path]:
         full_paths = self.paths
@@ -49,6 +59,17 @@ class LinkInfo:
     def append(self, path: str | Path) -> None:
         self._paths.append(Path(path))
 
+    def to_relative_dict(self, path = False, root: str | Path = ".") -> dict:
+        dict = self.to_dict()
+        if not path:
+            dict["paths"] = self.relative_paths(root)
+        return dict
+
+    def to_json(self, path = False, root: str | Path = ".") -> str:
+        dict = self.to_relative_dict(path, root)
+        dict["paths"] = [str(path) for path in dict["paths"]]
+        return json.dumps(dict)
+
     def to_str(self, path = False, root: str | Path = ".") -> str:
         if self.type == "soft":
             if path:
@@ -58,7 +79,7 @@ class LinkInfo:
             prefix = "soft: " + target_path
             start_index = 1
         else:
-            prefix = "hard: " + f"inode[{self.ino:>10}]"
+            prefix = "hard: " + f"inode[{self.inode:>10}]"
             start_index = 0
         if path:
             path_list = ", ".join(sorted(self.path_strings[start_index:]))
@@ -76,13 +97,16 @@ class LinkInfo:
         if self.type == "soft":
             res += '"soft", '
         else:
-            res += f'"hard", ino={self.ino}, '
+            res += f'"hard", inode={self.inode}, '
         res += f'[{", ".join(self.path_strings)}]'
         return res
 
 
 def main(args):
     parser = argparse.ArgumentParser()
+    parser.add_argument("-j", "--json", 
+                    action="store_true",
+                    help="Output in jsonl format")
     parser.add_argument("kind", 
                     default="all",
                     choices=["all", "hard", "soft"],
@@ -105,7 +129,10 @@ def main(args):
             root=args.root,
             to=args.to, 
         ):
-        print(link.to_str(path=args.path, root=args.root))
+        if args.json:
+            print(link.to_json(path=args.path, root=args.root))
+        else:
+            print(link.to_str(path=args.path, root=args.root))
 
 
 def find_links(
@@ -154,19 +181,19 @@ def find_matching_hard_links(
             try:
                 stat_info = item.stat()
                 if stat_info.st_nlink > 1: # This file has at least one other hard link
-                    ino = stat_info.st_ino
-                    if not inode_map.get(ino):
-                        inode_map[ino] = []
-                    inode_map[ino].append(str(item.resolve()))
+                    inode = stat_info.st_ino
+                    if not inode_map.get(inode):
+                        inode_map[inode] = []
+                    inode_map[inode].append(str(item.resolve()))
             except PermissionError:
                 # Skip files that the script does not have access to read
                 continue
 
     matching_hard_links = []
-    for ino, path_list in inode_map.items():
+    for inode, path_list in inode_map.items():
         if len(path_list) > 1: # File has hard links within the root directory
             if any(fnmatch.fnmatch(path, to) for path in path_list): # At least one matches the desired pattern
-                link_info = LinkInfo("hard", ino=ino, paths=path_list)
+                link_info = LinkInfo("hard", inode=inode, paths=path_list)
                 matching_hard_links.append(link_info)
 
     return matching_hard_links
@@ -177,14 +204,21 @@ def find_hard_links_to_path(
         to: str | Path = "*", 
     ) -> list[LinkInfo]:
 
+    abs_target = os.path.abspath(str(to)) # Get absolute path, but don't follow symlinks
+    if Path(abs_target).is_symlink():
+        return [] # A hard link can't point to a symlink
+
     target = Path(to).resolve()
     
     # Get the target file's inode and device ID
-    target_stat = target.stat()
+    try:
+        target_stat = target.stat()
+    except FileNotFoundError:
+        return []
     if target_stat.st_nlink == 1: # File has only one link; therefore no hardlinks
         return []
 
-    target_ino = target_stat.st_ino
+    target_inode = target_stat.st_ino
     target_dev = target_stat.st_dev
     links = []
 
@@ -198,14 +232,14 @@ def find_hard_links_to_path(
                 file_stat = file_path.lstat()
                 if file_stat.st_nlink > 1:
                     # Compare inode and device ID
-                    if file_stat.st_ino == target_ino and file_stat.st_dev == target_dev:
+                    if file_stat.st_ino == target_inode and file_stat.st_dev == target_dev:
                         links.append(str(file_path.resolve()))
             except OSError:
                 # Skip files that are inaccessible or deleted during the scan
                 continue
 
     # Remove duplicates (e.g., if the same file is resolved via different paths)
-    link_info = LinkInfo("hard", ino=target_ino, paths=list(set(links)))
+    link_info = LinkInfo("hard", inode=target_inode, paths=list(set(links)))
     return [link_info]
 
 
