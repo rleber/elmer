@@ -1,5 +1,5 @@
 """
-fudd.py
+elmer.py
 
 Dynamically determine "most like" basic class (for duck typing)
 """
@@ -75,34 +75,34 @@ class Fudd:
     
     @classmethod
     def quacks_like(cls, obj):
-        if hasattr(obj, "decode"):
-            if hasattr(obj, "__setitem__"):
+        if hasattr(obj, "decode"): # Only byte objects define decode()
+            if hasattr(obj, "__setitem__"): # Mutable?
                 duck =  "byte_array"
             else:
                 duck =  "bytes"
-        elif hasattr(obj, "headers"):
+        elif hasattr(obj, "headers"): # Only tablib Datasets define headers()
             duck =  "tablib.Dataset"
-        elif hasattr(obj, "keys"):
+        elif hasattr(obj, "keys"): # Only dicts define keys()
             duck =  "dict"
-        elif hasattr(obj, "__getitem__"):
-            if hasattr(obj, "__setitem__"):
+        elif hasattr(obj, "__getitem__"): # A sequecne of some kind
+            if hasattr(obj, "__setitem__"): # Mutable?
                 duck =  "list"
-            elif hasattr(obj, "split"):
+            elif hasattr(obj, "split"): # Only strings define split()
                 duck =  "str"
-            elif hasattr(obj, "typecode"):
+            elif hasattr(obj, "typecode"): # Only arrays define typecode()
                 duck =  "array"
-            elif hasattr(obj, "dtype"):
+            elif hasattr(obj, "dtype"): # Only numpy arrays define dtype()
                 duck =  "numpy"
             else:
                 duck =  "tuple"
-        elif hasattr(obj, "read"):
+        elif hasattr(obj, "writable"): # Only streams define writable()
             duck =  "stream"
         else:
             duck =  "unknown"
 
         # Sentry: Let's make sure QUAcK_DEFINITIONS[duck] is defined
         if not cls.understands(duck):
-            raise NotImplementedError(f"Fudd.quacks_like({obj!r}) returns {duck!r}, which is not defined.")
+            raise NotImplementedError(f"Fudd.quacks_like({obj!r}) returns {duck!r}, whose properties are not defined.")
 
         return duck
         
@@ -121,8 +121,8 @@ class Fudd:
         
 
     @classmethod
-    def quacks_like_a_str_ish(cls, obj):
-        """ Does it quack like a str? """
+    def quacks_str_ish(cls, obj):
+        """ Does it quack like a str-ish class? """
         obj_properties = cls.properties(cls.quacks_like(obj))
         return obj_properties and obj_properties["str-ish"]
 
@@ -130,4 +130,4 @@ class Fudd:
     @classmethod
     def quacks_like_a_str_or_sequence(cls, obj):
         """ Does it quack like a sequence? (Including str) """
-        return cls.quacks_like_a_sequence(obj) or cls.quacks_like_a_str_ish(obj)
+        return cls.quacks_like_a_sequence(obj) or cls.quacks_str_ish(obj)
