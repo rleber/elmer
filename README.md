@@ -1,8 +1,8 @@
 <!-- TODO: Complete information -->
 
-# fudd
+# elmer
 
-Fudd: Simple class for duck typing objects
+Elmer: Simple class for duck typing objects
 
 ## Description
 
@@ -18,15 +18,15 @@ None
 
 ### Installing
 
-`pip install fudd`
+`pip install elmer`
 
 ### Usage
 
 ```
-import fudd
+import elmer
 
 a = "abddef"
-print(Fudd.quacks_like(a)) # => "str"
+print(elmer.Fudd.quacks_like(a)) # => "str"
 ```
 
 ### Executing program

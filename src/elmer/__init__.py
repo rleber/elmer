@@ -2,4 +2,4 @@
 
 __version__ = "0.0.1"
 
-from .fudd import Fudd
+from .elmer import Fudd

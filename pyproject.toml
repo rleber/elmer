@@ -6,7 +6,7 @@ requires = ["setuptools", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "fudd"
+name = "elmer"
 description = "Simple class for duck typing"
 authors = [
     {name="Richard LeBer", email = "richard.leber@gmail.com"}
@@ -26,4 +26,4 @@ dependencies = [
 # Etc. See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#urls
 
 [tool.setuptools.dynamic]
-version = {attr = "fudd.__version__"} # TODO Change this
+version = {attr = "elmer.__version__"} # TODO Change this

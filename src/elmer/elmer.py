@@ -1,5 +1,5 @@
 """
-fudd.py
+elmer.py
 
 Dynamically determine "most like" basic class (for duck typing)
 """
